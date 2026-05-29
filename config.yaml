@@ -1,0 +1,255 @@
+# GitHub AI Trending Analyzer Configuration
+
+# Scraping settings
+scraper:
+  base_url: "https://github.com/trending"
+  periods:
+    - "daily"
+    - "weekly"
+    - "monthly"
+  languages:
+    - ""           # All languages
+    - "python"
+    - "javascript"
+    - "typescript"
+    - "rust"
+    - "go"
+    - "java"
+    - "c++"
+  request_delay: 2          # Seconds between requests
+  max_retries: 3
+  timeout: 30
+  user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+# AI project classification
+classifier:
+  # Primary keywords for AI project identification
+  ai_keywords:
+    - "ai"
+    - "artificial-intelligence"
+    - "machine-learning"
+    - "deep-learning"
+    - "neural-network"
+    - "nlp"
+    - "natural-language-processing"
+    - "computer-vision"
+    - "llm"
+    - "large-language-model"
+    - "transformer"
+    - "gpt"
+    - "chatgpt"
+    - "openai"
+    - "langchain"
+    - "diffusion"
+    - "stable-diffusion"
+    - "generative-ai"
+    - "gen-ai"
+    - "rag"
+    - "retrieval-augmented"
+    - "embedding"
+    - "vector-database"
+    - "agent"
+    - "ai-agent"
+    - "multimodal"
+    - "reinforcement-learning"
+    - "pytorch"
+    - "tensorflow"
+    - "huggingface"
+    - "fine-tuning"
+    - "prompt-engineering"
+    - "text-to-image"
+    - "text-to-speech"
+    - "speech-recognition"
+    - "object-detection"
+    - "image-generation"
+    - "code-generation"
+    - "copilot"
+    - "automl"
+    - "mlops"
+
+  # Project type categories
+  project_types:
+    framework:
+      - "framework"
+      - "library"
+      - "sdk"
+      - "toolkit"
+      - "engine"
+    model:
+      - "model"
+      - "pretrained"
+      - "checkpoint"
+      - "weights"
+      - "fine-tuned"
+    application:
+      - "app"
+      - "application"
+      - "tool"
+      - "platform"
+      - "service"
+      - "demo"
+      - "chatbot"
+      - "assistant"
+    dataset:
+      - "dataset"
+      - "benchmark"
+      - "corpus"
+      - "data"
+    tutorial:
+      - "tutorial"
+      - "course"
+      - "learning"
+      - "awesome"
+      - "list"
+      - "guide"
+      - "example"
+    infrastructure:
+      - "deploy"
+      - "serving"
+      - "inference"
+      - "training"
+      - "pipeline"
+      - "mlops"
+      - "orchestrat"
+
+  # Technology direction categories
+  tech_directions:
+    llm:
+      - "llm"
+      - "large-language-model"
+      - "gpt"
+      - "chatgpt"
+      - "claude"
+      - "llama"
+      - "mistral"
+      - "gemma"
+      - "qwen"
+    cv:
+      - "computer-vision"
+      - "image"
+      - "video"
+      - "object-detection"
+      - "segmentation"
+      - "ocr"
+    nlp:
+      - "nlp"
+      - "natural-language"
+      - "text"
+      - "sentiment"
+      - "translation"
+      - "summarization"
+    generative:
+      - "generative"
+      - "diffusion"
+      - "stable-diffusion"
+      - "text-to-image"
+      - "image-generation"
+      - "midjourney"
+    agent:
+      - "agent"
+      - "autonomous"
+      - "multi-agent"
+      - "agentic"
+      - "crew"
+      - "autogpt"
+    rag:
+      - "rag"
+      - "retrieval"
+      - "vector"
+      - "embedding"
+      - "knowledge-base"
+    speech:
+      - "speech"
+      - "audio"
+      - "voice"
+      - "tts"
+      - "asr"
+      - "whisper"
+    multimodal:
+      - "multimodal"
+      - "multi-modal"
+      - "vision-language"
+    ml_infra:
+      - "mlops"
+      - "deploy"
+      - "serving"
+      - "inference"
+      - "training"
+      - "distributed"
+
+  # Application scenario categories
+  app_scenarios:
+    chatbot:
+      - "chat"
+      - "chatbot"
+      - "conversation"
+      - "assistant"
+      - "dialogue"
+    code_assistant:
+      - "code"
+      - "coding"
+      - "copilot"
+      - "programming"
+      - "ide"
+      - "developer"
+    content_creation:
+      - "writing"
+      - "content"
+      - "blog"
+      - "article"
+      - "copywriting"
+    image_video:
+      - "image"
+      - "video"
+      - "photo"
+      - "art"
+      - "design"
+      - "creative"
+    data_analysis:
+      - "data-analysis"
+      - "analytics"
+      - "visualization"
+      - "dashboard"
+    automation:
+      - "automat"
+      - "workflow"
+      - "rpa"
+      - "pipeline"
+    search:
+      - "search"
+      - "retrieval"
+      - "knowledge"
+      - "qa"
+      - "question-answering"
+    education:
+      - "education"
+      - "learning"
+      - "tutor"
+      - "course"
+      - "teach"
+    security:
+      - "security"
+      - "safety"
+      - "detection"
+      - "monitor"
+      - "audit"
+
+# Analysis settings
+analysis:
+  min_stars: 10
+  trend_window_days: 30
+
+# Output settings
+output:
+  data_dir: "data"
+  output_dir: "output"
+  report_format: "markdown"
+  chart_format: "png"
+  chart_dpi: 150
+  chart_style: "seaborn-v0_8-whitegrid"
+
+# Scheduling settings
+schedule:
+  enabled: false
+  daily_time: "08:00"
+  timezone: "UTC"
