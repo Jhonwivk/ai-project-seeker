@@ -248,6 +248,16 @@ output:
   chart_dpi: 150
   chart_style: "seaborn-v0_8-whitegrid"
 
+# LLM Analysis settings
+# Supported providers: openai, glm (ZhipuAI), deepseek
+# API key: set via environment variable (OPENAI_API_KEY, GLM_API_KEY, DEEPSEEK_API_KEY)
+llm:
+  provider: "glm"
+  model: "glm-4-flash"
+  # base_url: "https://open.bigmodel.cn/api/paas/v4"  # auto-detected from provider
+  max_tokens: 2000
+  temperature: 0.7
+
 # Scheduling settings
 schedule:
   enabled: false

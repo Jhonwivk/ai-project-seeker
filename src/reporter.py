@@ -62,6 +62,7 @@ class ReportGenerator:
             self._period_analysis(result),
             self._keyword_analysis(result),
             self._org_analysis(result),
+            self._llm_insights_section(result),
             self._charts_section(chart_paths),
             self._methodology(),
             self._footer(),
@@ -308,6 +309,32 @@ identifying **{result.total_ai}** AI-related projects (**{result.ai_ratio * 100:
                 )
             )
         return "\n".join(lines)
+
+    def _llm_insights_section(self, result: "AnalysisResult") -> str:
+        """Generate the LLM insights section if available."""
+        insights = result.llm_insights
+        if not insights:
+            return ""
+
+        sections = ["## AI Deep Analysis (LLM-Powered)\n"]
+        if insights.get("model_used"):
+            sections.append(f"*Analysis by: {insights['model_used']}*\n")
+
+        mapping = [
+            ("executive_summary", "Executive Summary"),
+            ("trend_analysis", "Trend Analysis"),
+            ("tech_direction_insights", "Technology Direction Deep Dive"),
+            ("competitive_landscape", "Competitive Landscape"),
+            ("emerging_patterns", "Emerging Patterns"),
+            ("investment_signals", "Investment & Strategy Signals"),
+            ("recommendations", "Recommendations"),
+        ]
+        for key, title in mapping:
+            content = insights.get(key, "")
+            if content:
+                sections.append(f"### {title}\n\n{content}")
+
+        return "\n\n".join(sections)
 
     def _charts_section(self, chart_paths: list[str]) -> str:
         if not chart_paths:

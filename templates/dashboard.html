@@ -371,6 +371,45 @@
         </div>
         {% endif %}
 
+        <!-- Tech Direction Ranking -->
+        {% if direction_ranking %}
+        <div class="section-title mt-5"><i class="bi bi-fire"></i> Technology Direction Ranking</div>
+        <div class="table-custom mb-4">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Direction</th>
+                        <th>Projects</th>
+                        <th>Avg Heat</th>
+                        <th>Total Stars</th>
+                        <th>Growth</th>
+                        <th>Issues</th>
+                        <th>PRs (30d)</th>
+                        <th>Contributors</th>
+                        <th>Top Project</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in direction_ranking %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td><span class="badge-direction badge-{{ d.direction }}">{{ d.direction }}</span></td>
+                        <td>{{ d.project_count }}</td>
+                        <td><strong style="color:var(--accent-orange)">{{ d.avg_heat }}</strong></td>
+                        <td>{{ "{:,}".format(d.total_stars) }}</td>
+                        <td><span class="growth-badge"><i class="bi bi-arrow-up"></i> {{ "{:,}".format(d.total_growth) }}</span></td>
+                        <td>{{ "{:,}".format(d.total_issues) }}</td>
+                        <td>{{ "{:,}".format(d.total_prs) }}</td>
+                        <td>{{ "{:,}".format(d.total_contributors) }}</td>
+                        <td><a href="https://github.com/{{ d.top_project }}" target="_blank" class="project-link">{{ d.top_project }}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
         <!-- Top Projects Tables -->
         <div class="section-title mt-5"><i class="bi bi-trophy-fill"></i> Top AI Projects</div>
 
@@ -541,6 +580,47 @@
         </div>
         {% endif %}
     </div>
+
+    <!-- LLM Insights Section -->
+    {% if llm_insights %}
+    <div class="container mt-5">
+        <h4 class="mb-4"><i class="bi bi-robot"></i> AI Deep Analysis <span class="badge bg-info text-dark" style="font-size:0.6em;">LLM-Powered</span></h4>
+        {% if llm_insights.model_used %}
+        <p class="text-secondary mb-4" style="font-size: 0.85rem;">Model: {{ llm_insights.model_used }}</p>
+        {% endif %}
+
+        <div class="accordion" id="llmAccordion">
+            {% set insight_sections = [
+                ("executive_summary", "Executive Summary", "bi-clipboard-data", "bg-primary"),
+                ("trend_analysis", "Trend Analysis", "bi-graph-up-arrow", "bg-success"),
+                ("tech_direction_insights", "Technology Direction Deep Dive", "bi-compass", "bg-info"),
+                ("competitive_landscape", "Competitive Landscape", "bi-trophy", "bg-warning"),
+                ("emerging_patterns", "Emerging Patterns", "bi-lightbulb", "bg-danger"),
+                ("investment_signals", "Investment & Strategy Signals", "bi-rocket-takeoff", "bg-primary"),
+                ("recommendations", "Recommendations", "bi-check2-circle", "bg-success")
+            ] %}
+
+            {% for key, title, icon, badge_color in insight_sections %}
+            {% if llm_insights[key] %}
+            <div class="accordion-item" style="background: var(--bg-card); border: 1px solid var(--border);">
+                <h2 class="accordion-header">
+                    <button class="accordion-button {{ 'collapsed' if not loop.first }}" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#llm-{{ key }}"
+                            aria-expanded="{{ 'true' if loop.first else 'false' }}"
+                            style="background: var(--bg-secondary); color: var(--text-primary); border: none;">
+                        <i class="bi {{ icon }} me-2" style="color: var(--accent-blue);"></i> {{ title }}
+                    </button>
+                </h2>
+                <div id="llm-{{ key }}" class="accordion-collapse collapse {{ 'show' if loop.first }}"
+                     data-bs-parent="#llmAccordion">
+                    <div class="accordion-body" style="background: var(--bg-card); color: var(--text-primary); white-space: pre-wrap; line-height: 1.8;">{{ llm_insights[key] }}</div>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Footer -->
     <footer class="footer text-center">
