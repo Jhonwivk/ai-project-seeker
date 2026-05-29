@@ -39,6 +39,7 @@ from src.utils import (
     setup_logging,
 )
 from src.visualizer import TrendingVisualizer
+from src.web import run_web
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -98,6 +99,17 @@ def parse_args() -> argparse.Namespace:
         "--schedule",
         action="store_true",
         help="Run on schedule (configured in config.yaml)",
+    )
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="Launch web dashboard after analysis",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=5000,
+        help="Port for web dashboard (default: 5000)",
     )
     parser.add_argument(
         "--output-dir",
@@ -238,6 +250,11 @@ def run_pipeline(config: dict, args: argparse.Namespace) -> None:
             border_style="green",
         )
     )
+
+    # Launch web dashboard if requested
+    if args.web:
+        console.print("[bold blue]Launching web dashboard...[/bold blue]")
+        run_web(result, chart_paths, config, port=args.port)
 
 
 def run_scheduled(config: dict, args: argparse.Namespace) -> None:

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub AI Trending Analyzer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-card: #1c2128;
+            --border: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-orange: #d29922;
+            --accent-red: #f85149;
+            --accent-purple: #bc8cff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            min-height: 100vh;
+        }
+        .navbar-custom {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 0;
+        }
+        .navbar-custom .brand {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-decoration: none;
+        }
+        .navbar-custom .brand i { color: var(--accent-blue); }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-blue);
+        }
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .stat-card .label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 0.3rem;
+        }
+        .stat-card .icon {
+            font-size: 1.5rem;
+            opacity: 0.7;
+        }
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .section-title i { color: var(--accent-blue); }
+        .chart-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .chart-container canvas { max-height: 400px; }
+        .table-custom {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+        .table-custom table {
+            margin-bottom: 0;
+            color: var(--text-primary);
+        }
+        .table-custom thead th {
+            background: var(--bg-secondary);
+            border-bottom: 2px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.75rem 1rem;
+        }
+        .table-custom tbody td {
+            border-color: var(--border);
+            padding: 0.65rem 1rem;
+            vertical-align: middle;
+        }
+        .table-custom tbody tr:hover { background: rgba(88, 166, 255, 0.05); }
+        .badge-direction {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.6rem;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+        .badge-agent { background: #1f6feb33; color: #58a6ff; }
+        .badge-llm { background: #3fb95033; color: #3fb950; }
+        .badge-cv { background: #d2992233; color: #d29922; }
+        .badge-speech { background: #bc8cff33; color: #bc8cff; }
+        .badge-rag { background: #f8514933; color: #f85149; }
+        .badge-nlp { background: #da8bc333; color: #da8bc3; }
+        .badge-generative { background: #64b5cd33; color: #64b5cd; }
+        .badge-ml_infra { background: #93786033; color: #ccb974; }
+        .badge-multimodal { background: #6acc6433; color: #6acc64; }
+        .badge-unknown { background: #8b949e33; color: #8b949e; }
+        .project-link {
+            color: var(--accent-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .project-link:hover { text-decoration: underline; color: #79c0ff; }
+        .project-desc {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .lang-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+        .stars-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            color: var(--accent-orange);
+            font-weight: 600;
+        }
+        .growth-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            color: var(--accent-green);
+            font-weight: 600;
+        }
+        .nav-tabs-custom {
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-tabs-custom .nav-link {
+            color: var(--text-secondary);
+            border: none;
+            padding: 0.75rem 1.2rem;
+            font-weight: 500;
+        }
+        .nav-tabs-custom .nav-link.active {
+            color: var(--accent-blue);
+            background: transparent;
+            border-bottom: 2px solid var(--accent-blue);
+        }
+        .nav-tabs-custom .nav-link:hover { color: var(--text-primary); }
+        .footer {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 1.5rem 0;
+            margin-top: 3rem;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+        @media (max-width: 768px) {
+            .stat-card .value { font-size: 1.5rem; }
+            .chart-container canvas { max-height: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar-custom">
+        <div class="container">
+            <a href="/" class="brand">
+                <i class="bi bi-graph-up-arrow"></i> GitHub AI Trending Analyzer
+            </a>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        <!-- Overview Stats -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="value" style="color: var(--accent-blue)">{{ total_trending }}</div>
+                            <div class="label">Total Trending Projects</div>
+                        </div>
+                        <i class="bi bi-collection icon" style="color: var(--accent-blue)"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="value" style="color: var(--accent-green)">{{ total_ai }}</div>
+                            <div class="label">AI Projects ({{ ai_ratio }}%)</div>
+                        </div>
+                        <i class="bi bi-robot icon" style="color: var(--accent-green)"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="value" style="color: var(--accent-orange)">{{ total_stars }}</div>
+                            <div class="label">Total Stars</div>
+                        </div>
+                        <i class="bi bi-star-fill icon" style="color: var(--accent-orange)"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="value" style="color: var(--accent-purple)">{{ avg_stars }}</div>
+                            <div class="label">Avg Stars / Project</div>
+                        </div>
+                        <i class="bi bi-bar-chart-fill icon" style="color: var(--accent-purple)"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Secondary Stats -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="label mb-1">Median Stars</div>
+                    <div style="font-size:1.3rem; font-weight:600">{{ median_stars }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="label mb-1">Avg Forks</div>
+                    <div style="font-size:1.3rem; font-weight:600">{{ avg_forks }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="label mb-1">Avg Period Stars</div>
+                    <div style="font-size:1.3rem; font-weight:600">{{ avg_period_stars }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="label mb-1">AI Ratio</div>
+                    <div style="font-size:1.3rem; font-weight:600">{{ ai_ratio }}%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 1: AI Ratio + Language -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-5">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-pie-chart-fill"></i> AI vs Non-AI Ratio</h6>
+                    <canvas id="aiRatioChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-code-slash"></i> Language Distribution</h6>
+                    <canvas id="languageChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 2: Tech Direction + Project Type -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-compass-fill"></i> Technology Direction</h6>
+                    <canvas id="techDirectionChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-grid-3x3-gap-fill"></i> Project Type</h6>
+                    <canvas id="projectTypeChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 3: App Scenario + Keyword Frequency -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-lightning-fill"></i> Application Scenario</h6>
+                    <canvas id="scenarioChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-hash"></i> AI Keyword Frequency</h6>
+                    <canvas id="keywordChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scatter Plot -->
+        <div class="chart-container mb-4">
+            <h6 class="section-title"><i class="bi bi-scatter-chart"></i> Stars vs Growth (Scatter)</h6>
+            <canvas id="scatterChart" style="max-height:500px"></canvas>
+        </div>
+
+        <!-- Period Comparison -->
+        {% if period_comparison %}
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-calendar3"></i> Period: Project Count</h6>
+                    <canvas id="periodCountChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h6 class="section-title"><i class="bi bi-graph-up"></i> Period: Avg Stars</h6>
+                    <canvas id="periodStarsChart"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Owner Distribution -->
+        <div class="chart-container mb-4">
+            <h6 class="section-title"><i class="bi bi-people-fill"></i> Top Organizations / Users</h6>
+            <canvas id="ownerChart"></canvas>
+        </div>
+
+        <!-- Heatmap Image (matplotlib version, complex to replicate in Chart.js) -->
+        {% if charts.get('heatmap_direction_language') %}
+        <div class="chart-container mb-4">
+            <h6 class="section-title"><i class="bi bi-grid-fill"></i> Tech Direction vs Language Heatmap</h6>
+            <img src="{{ charts['heatmap_direction_language'] }}" alt="Heatmap" class="img-fluid rounded">
+        </div>
+        {% endif %}
+
+        <!-- Keyword Cloud Image -->
+        {% if charts.get('keyword_cloud') %}
+        <div class="chart-container mb-4">
+            <h6 class="section-title"><i class="bi bi-cloud-fill"></i> AI Keywords Word Cloud</h6>
+            <img src="{{ charts['keyword_cloud'] }}" alt="Word Cloud" class="img-fluid rounded">
+        </div>
+        {% endif %}
+
+        <!-- Top Projects Tables -->
+        <div class="section-title mt-5"><i class="bi bi-trophy-fill"></i> Top AI Projects</div>
+
+        <ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-stars" type="button">
+                    <i class="bi bi-star-fill" style="color:var(--accent-orange)"></i> By Stars
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-growth" type="button">
+                    <i class="bi bi-arrow-up-right" style="color:var(--accent-green)"></i> By Growth
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- By Stars -->
+            <div class="tab-pane fade show active" id="tab-stars">
+                <div class="table-custom">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Project</th>
+                                <th>Description</th>
+                                <th>Stars</th>
+                                <th>Forks</th>
+                                <th>Growth</th>
+                                <th>Language</th>
+                                <th>Direction</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in top_stars %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><a href="{{ p.url }}" target="_blank" class="project-link">{{ p.full_name }}</a></td>
+                                <td><span class="project-desc" title="{{ p.description }}">{{ p.description }}</span></td>
+                                <td><span class="stars-badge"><i class="bi bi-star-fill"></i> {{ p.total_stars_fmt }}</span></td>
+                                <td>{{ p.total_forks_fmt }}</td>
+                                <td><span class="growth-badge"><i class="bi bi-arrow-up"></i> {{ p.period_stars_fmt }}</span></td>
+                                <td>{{ p.language }}</td>
+                                <td><span class="badge-direction badge-{{ p.tech_direction }}">{{ p.tech_direction }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- By Growth -->
+            <div class="tab-pane fade" id="tab-growth">
+                <div class="table-custom">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Project</th>
+                                <th>Growth</th>
+                                <th>Total Stars</th>
+                                <th>Language</th>
+                                <th>Direction</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in top_growth %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><a href="{{ p.url }}" target="_blank" class="project-link">{{ p.full_name }}</a></td>
+                                <td><span class="growth-badge"><i class="bi bi-arrow-up"></i> {{ p.period_stars_fmt }}</span></td>
+                                <td><span class="stars-badge"><i class="bi bi-star-fill"></i> {{ p.total_stars_fmt }}</span></td>
+                                <td>{{ p.language }}</td>
+                                <td><span class="badge-direction badge-{{ p.tech_direction }}">{{ p.tech_direction }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Distribution Tables -->
+        <div class="row g-3 mt-4">
+            <div class="col-md-4">
+                <div class="table-custom">
+                    <table class="table table-sm">
+                        <thead><tr><th>Language</th><th>Projects</th><th>%</th></tr></thead>
+                        <tbody>
+                            {% set lang_total = lang_dist.values()|sum %}
+                            {% for lang, count in lang_dist.items() %}
+                            <tr>
+                                <td>{{ lang }}</td>
+                                <td>{{ count }}</td>
+                                <td>{{ (count / lang_total * 100)|round(1) }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="table-custom">
+                    <table class="table table-sm">
+                        <thead><tr><th>Tech Direction</th><th>Projects</th><th>%</th></tr></thead>
+                        <tbody>
+                            {% set tech_total = tech_dist.values()|sum %}
+                            {% for dir, count in tech_dist.items() %}
+                            <tr>
+                                <td><span class="badge-direction badge-{{ dir }}">{{ dir }}</span></td>
+                                <td>{{ count }}</td>
+                                <td>{{ (count / tech_total * 100)|round(1) }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="table-custom">
+                    <table class="table table-sm">
+                        <thead><tr><th>Project Type</th><th>Projects</th><th>%</th></tr></thead>
+                        <tbody>
+                            {% set type_total = type_dist.values()|sum %}
+                            {% for t, count in type_dist.items() %}
+                            <tr>
+                                <td>{{ t }}</td>
+                                <td>{{ count }}</td>
+                                <td>{{ (count / type_total * 100)|round(1) }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Period Comparison Table -->
+        {% if period_comparison %}
+        <div class="section-title mt-5"><i class="bi bi-calendar-range"></i> Period Comparison</div>
+        <div class="table-custom">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Period</th>
+                        <th>AI Projects</th>
+                        <th>Avg Stars</th>
+                        <th>Avg Period Stars</th>
+                        <th>Top Languages</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for period, data in period_comparison.items() %}
+                    <tr>
+                        <td><strong>{{ period|capitalize }}</strong></td>
+                        <td>{{ data.count }}</td>
+                        <td>{{ "%.1f"|format(data.avg_stars / 1000) }}K</td>
+                        <td>{{ "%.1f"|format(data.avg_period_stars / 1000) }}K</td>
+                        <td>
+                            {% for lang, cnt in data.top_languages.items() %}
+                            <span class="badge bg-secondary me-1">{{ lang }} ({{ cnt }})</span>
+                            {% endfor %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer text-center">
+        <div class="container">
+            <p class="mb-0">GitHub AI Trending Analyzer &middot; Data from <a href="https://github.com/trending" target="_blank" style="color:var(--accent-blue)">GitHub Trending</a></p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const COLORS = [
+            '#4C72B0', '#DD8452', '#55A868', '#C44E52', '#8172B3',
+            '#937860', '#DA8BC3', '#8C8C8C', '#CCB974', '#64B5CD',
+            '#4878D0', '#EE854A', '#6ACC64', '#D65F5F', '#956CB4'
+        ];
+
+        Chart.defaults.color = '#8b949e';
+        Chart.defaults.borderColor = '#30363d';
+        Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
+
+        // AI Ratio Pie
+        new Chart(document.getElementById('aiRatioChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['AI Projects ({{ total_ai }})', 'Non-AI ({{ total_trending - total_ai }})'],
+                datasets: [{
+                    data: [{{ total_ai }}, {{ total_trending - total_ai }}],
+                    backgroundColor: ['#58a6ff', '#30363d'],
+                    borderColor: '#1c2128',
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom', labels: { padding: 20, usePointStyle: true } }
+                },
+                cutout: '55%'
+            }
+        });
+
+        // Language Distribution
+        new Chart(document.getElementById('languageChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ lang_labels|safe }},
+                datasets: [{
+                    label: 'Projects',
+                    data: {{ lang_values|safe }},
+                    backgroundColor: COLORS.slice(0, {{ lang_dist|length }}),
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#21262d' }, ticks: { stepSize: 1 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Tech Direction
+        new Chart(document.getElementById('techDirectionChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ tech_labels|safe }},
+                datasets: [{
+                    label: 'Projects',
+                    data: {{ tech_values|safe }},
+                    backgroundColor: COLORS.slice(0, {{ tech_dist|length }}),
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#21262d' }, beginAtZero: true, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+
+        // Project Type (Doughnut)
+        new Chart(document.getElementById('projectTypeChart'), {
+            type: 'doughnut',
+            data: {
+                labels: {{ type_labels|safe }},
+                datasets: [{
+                    data: {{ type_values|safe }},
+                    backgroundColor: COLORS.slice(0, {{ type_dist|length }}),
+                    borderColor: '#1c2128',
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'right', labels: { padding: 15, usePointStyle: true } } },
+                cutout: '45%'
+            }
+        });
+
+        // App Scenario
+        new Chart(document.getElementById('scenarioChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ scenario_labels|safe }},
+                datasets: [{
+                    label: 'Projects',
+                    data: {{ scenario_values|safe }},
+                    backgroundColor: COLORS.slice(0, {{ scenario_dist|length }}),
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#21262d' }, ticks: { stepSize: 1 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Keyword Frequency
+        new Chart(document.getElementById('keywordChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ keyword_labels|safe }},
+                datasets: [{
+                    label: 'Frequency',
+                    data: {{ keyword_values|safe }},
+                    backgroundColor: '#58a6ff88',
+                    borderColor: '#58a6ff',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { maxRotation: 45, font: { size: 10 } } },
+                    y: { grid: { color: '#21262d' }, beginAtZero: true, ticks: { stepSize: 5 } }
+                }
+            }
+        });
+
+        // Scatter Plot
+        const scatterData = {{ scatter_data|safe }};
+        new Chart(document.getElementById('scatterChart'), {
+            type: 'scatter',
+            data: { datasets: scatterData },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'top', labels: { usePointStyle: true, padding: 15 } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                const pt = ctx.raw;
+                                return `${pt.name}: Stars=${pt.x.toLocaleString()}, Growth=${pt.y.toLocaleString()}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { title: { display: true, text: 'Total Stars' }, grid: { color: '#21262d' }, type: 'logarithmic' },
+                    y: { title: { display: true, text: 'Period Stars (Growth)' }, grid: { color: '#21262d' }, type: 'logarithmic' }
+                },
+                elements: { point: { radius: 6, hoverRadius: 9 } }
+            }
+        });
+
+        // Period Comparison Charts
+        {% if period_comparison %}
+        new Chart(document.getElementById('periodCountChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ period_labels|safe }},
+                datasets: [{
+                    label: 'AI Projects',
+                    data: {{ period_counts|safe }},
+                    backgroundColor: COLORS.slice(0, {{ period_comparison|length }}),
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#21262d' }, beginAtZero: true }
+                }
+            }
+        });
+        new Chart(document.getElementById('periodStarsChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ period_labels|safe }},
+                datasets: [{
+                    label: 'Avg Stars',
+                    data: {{ period_avg_stars|safe }},
+                    backgroundColor: COLORS.slice(3, 3 + {{ period_comparison|length }}),
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#21262d' }, beginAtZero: true }
+                }
+            }
+        });
+        {% endif %}
+
+        // Owner Distribution
+        new Chart(document.getElementById('ownerChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ owner_labels|safe }},
+                datasets: [{
+                    label: 'Projects',
+                    data: {{ owner_values|safe }},
+                    backgroundColor: '#55A86888',
+                    borderColor: '#55A868',
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#21262d' }, ticks: { stepSize: 1 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
