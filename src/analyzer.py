@@ -54,8 +54,17 @@ class AnalysisResult:
     # Period comparison
     period_comparison: dict[str, dict] = field(default_factory=dict)
 
+    # Tech direction ranking (sorted by composite heat score)
+    direction_ranking: list[dict] = field(default_factory=list)
+
+    # Top projects by heat score
+    top_by_heat: list[dict] = field(default_factory=list)
+
     # DataFrame for advanced analysis
     df: pd.DataFrame = field(default_factory=pd.DataFrame)
+
+    # LLM-generated insights (populated when --llm is used)
+    llm_insights: dict = field(default_factory=dict)
 
 
 class TrendingAnalyzer:
@@ -89,9 +98,32 @@ class TrendingAnalyzer:
                     "app_scenario": cp.app_scenario,
                     "matched_keywords": ", ".join(cp.matched_keywords),
                     "keyword_count": len(cp.matched_keywords),
+                    # Activity metrics
+                    "open_issues": p.open_issues,
+                    "recent_prs": p.recent_prs,
+                    "contributors_count": p.contributors_count,
+                    "watchers": p.watchers,
                 }
             )
         return pd.DataFrame(records)
+
+    @staticmethod
+    def _heat_score(row: pd.Series) -> float:
+        """Compute composite heat score for a project.
+
+        Weights: stars (30%), period growth (25%), issues (15%),
+        PRs (15%), forks (10%), contributors (5%).
+        """
+        import math
+        s = (
+            0.30 * math.log1p(row.get("total_stars", 0))
+            + 0.25 * math.log1p(row.get("period_stars", 0))
+            + 0.15 * math.log1p(row.get("open_issues", 0))
+            + 0.15 * math.log1p(row.get("recent_prs", 0))
+            + 0.10 * math.log1p(row.get("total_forks", 0))
+            + 0.05 * math.log1p(row.get("contributors_count", 0))
+        )
+        return round(s, 3)
 
     def _distribution(self, df: pd.DataFrame, column: str) -> dict[str, int]:
         return df[column].value_counts().to_dict()
@@ -104,6 +136,40 @@ class TrendingAnalyzer:
         return top[
             ["full_name", "description", "language", "total_stars", "total_forks", "period_stars", "project_type", "tech_direction"]
         ].to_dict("records")
+
+    def _top_projects_extended(
+        self, df: pd.DataFrame, sort_by: str, n: int = 20
+    ) -> list[dict]:
+        deduped = df.drop_duplicates(subset=["full_name"])
+        top = deduped.nlargest(n, sort_by)
+        cols = [
+            "full_name", "description", "language", "total_stars", "total_forks",
+            "period_stars", "project_type", "tech_direction",
+            "open_issues", "recent_prs", "contributors_count", "heat_score",
+        ]
+        available = [c for c in cols if c in top.columns]
+        return top[available].to_dict("records")
+
+    def _direction_ranking(self, df: pd.DataFrame) -> list[dict]:
+        """Rank tech directions by aggregate heat score and activity."""
+        ranking = []
+        for direction, group in df.groupby("tech_direction"):
+            ranking.append({
+                "direction": direction,
+                "project_count": len(group),
+                "total_stars": int(group["total_stars"].sum()),
+                "avg_stars": round(group["total_stars"].mean(), 0),
+                "total_growth": int(group["period_stars"].sum()),
+                "avg_growth": round(group["period_stars"].mean(), 0),
+                "total_issues": int(group["open_issues"].sum()),
+                "total_prs": int(group["recent_prs"].sum()),
+                "total_contributors": int(group["contributors_count"].sum()),
+                "avg_heat": round(group["heat_score"].mean(), 2) if "heat_score" in group.columns else 0,
+                "max_heat": round(group["heat_score"].max(), 2) if "heat_score" in group.columns else 0,
+                "top_project": group.nlargest(1, "heat_score" if "heat_score" in group.columns else "total_stars").iloc[0]["full_name"],
+            })
+        ranking.sort(key=lambda x: x["avg_heat"], reverse=True)
+        return ranking
 
     def _cross_distribution(
         self, df: pd.DataFrame, col_a: str, col_b: str
@@ -173,10 +239,15 @@ class TrendingAnalyzer:
             df_unique["owner"].value_counts().head(20).to_dict()
         )
 
+        # Heat score
+        df_unique["heat_score"] = df_unique.apply(self._heat_score, axis=1)
+        df["heat_score"] = df.apply(self._heat_score, axis=1)
+
         # Rankings
         result.top_by_stars = self._top_projects(df, "total_stars", 20)
         result.top_by_period_stars = self._top_projects(df, "period_stars", 20)
         result.top_by_forks = self._top_projects(df, "total_forks", 20)
+        result.top_by_heat = self._top_projects_extended(df, "heat_score", 20)
 
         # Aggregate metrics
         result.avg_stars = round(df_unique["total_stars"].mean(), 1)
@@ -201,6 +272,9 @@ class TrendingAnalyzer:
 
         # Period comparison
         result.period_comparison = self._period_comparison(df)
+
+        # Tech direction ranking
+        result.direction_ranking = self._direction_ranking(df_unique)
 
         logger.info(
             "Analysis complete: %d total trending, %d AI projects (%.1f%%)",

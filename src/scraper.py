@@ -36,6 +36,14 @@ class TrendingProject:
     period: str = ""
     scraped_at: str = ""
     filter_language: str = ""
+    # GitHub API enrichment fields
+    open_issues: int = 0
+    recent_prs: int = 0
+    contributors_count: int = 0
+    last_commit_at: str = ""
+    created_at: str = ""
+    license: str = ""
+    watchers: int = 0
 
     @property
     def full_name(self) -> str:
@@ -203,6 +211,84 @@ class GitHubTrendingScraper:
             scraped_at=now,
             filter_language=filter_language or "all",
         )
+
+    def fetch_repo_activity(self, project: TrendingProject) -> TrendingProject:
+        """Enrich a project with GitHub API data (issues, PRs, contributors)."""
+        api_url = f"https://api.github.com/repos/{project.owner}/{project.name}"
+        headers = {"Accept": "application/vnd.github.v3+json"}
+        token = self.config.get("github_token", "")
+        if token:
+            headers["Authorization"] = f"token {token}"
+
+        try:
+            resp = self.session.get(api_url, headers=headers, timeout=self.timeout)
+            if resp.status_code == 200:
+                data = resp.json()
+                project.open_issues = data.get("open_issues_count", 0)
+                project.watchers = data.get("subscribers_count", 0)
+                project.last_commit_at = data.get("pushed_at", "")
+                project.created_at = data.get("created_at", "")
+                lic = data.get("license")
+                project.license = lic.get("spdx_id", "") if lic else ""
+                logger.debug("API enriched: %s (issues=%d)", project.full_name, project.open_issues)
+            else:
+                logger.debug("API %d for %s", resp.status_code, project.full_name)
+        except Exception as e:
+            logger.debug("API error for %s: %s", project.full_name, e)
+
+        # Fetch recent merged PRs count (last 30 days)
+        try:
+            from datetime import timedelta
+            since = (datetime.utcnow() - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            pr_url = f"https://api.github.com/search/issues?q=repo:{project.owner}/{project.name}+type:pr+is:merged+merged:>{since}&per_page=1"
+            resp = self.session.get(pr_url, headers=headers, timeout=self.timeout)
+            if resp.status_code == 200:
+                project.recent_prs = resp.json().get("total_count", 0)
+        except Exception as e:
+            logger.debug("PR search error for %s: %s", project.full_name, e)
+
+        # Fetch contributors count
+        try:
+            contrib_url = f"https://api.github.com/repos/{project.owner}/{project.name}/contributors?per_page=1&anon=true"
+            resp = self.session.get(contrib_url, headers=headers, timeout=self.timeout)
+            if resp.status_code == 200:
+                link_header = resp.headers.get("Link", "")
+                if 'rel="last"' in link_header:
+                    import re
+                    match = re.search(r'page=(\d+)>; rel="last"', link_header)
+                    project.contributors_count = int(match.group(1)) if match else 1
+                else:
+                    project.contributors_count = len(resp.json())
+        except Exception as e:
+            logger.debug("Contributors error for %s: %s", project.full_name, e)
+
+        return project
+
+    def enrich_projects(
+        self, projects: list[TrendingProject], max_projects: int = 50
+    ) -> list[TrendingProject]:
+        """Enrich top projects with GitHub API activity data.
+
+        Args:
+            projects: List of projects to enrich.
+            max_projects: Max number of unique repos to query (rate limit aware).
+
+        Returns:
+            The same list with enriched data.
+        """
+        seen = set()
+        enriched = 0
+        for proj in projects:
+            if proj.full_name in seen:
+                continue
+            seen.add(proj.full_name)
+            if enriched >= max_projects:
+                break
+            self.fetch_repo_activity(proj)
+            enriched += 1
+            time.sleep(max(0.5, self.delay / 2))
+        logger.info("Enriched %d projects with GitHub API data", enriched)
+        return projects
 
     def _fetch_repo_topics(self, owner: str, name: str) -> list[str]:
         url = f"https://github.com/{owner}/{name}"

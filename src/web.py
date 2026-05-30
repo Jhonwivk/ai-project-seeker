@@ -158,6 +158,10 @@ def build_app(
         "scatter_data": _build_scatter_data(result),
         # Heatmap data
         "heatmap_data": _build_heatmap_data(result),
+        # LLM insights (if available)
+        "llm_insights": result.llm_insights if result.llm_insights else None,
+        # Tech direction ranking
+        "direction_ranking": result.direction_ranking if result.direction_ranking else None,
     }
 
     @app.route("/")

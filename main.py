@@ -40,6 +40,7 @@ from src.utils import (
 )
 from src.visualizer import TrendingVisualizer
 from src.web import run_web
+from src.llm_analyzer import LLMAnalyzer
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -99,6 +100,27 @@ def parse_args() -> argparse.Namespace:
         "--schedule",
         action="store_true",
         help="Run on schedule (configured in config.yaml)",
+    )
+    parser.add_argument(
+        "--enrich",
+        action="store_true",
+        help="Enrich projects with GitHub API data (issues, PRs, contributors)",
+    )
+    parser.add_argument(
+        "--llm",
+        action="store_true",
+        help="Enable LLM-powered deep analysis (requires OPENAI_API_KEY)",
+    )
+    parser.add_argument(
+        "--llm-provider",
+        default=None,
+        choices=["openai", "glm", "deepseek"],
+        help="LLM provider (default: from config or openai)",
+    )
+    parser.add_argument(
+        "--llm-model",
+        default=None,
+        help="LLM model to use (default: from config or auto-detected)",
     )
     parser.add_argument(
         "--web",
@@ -177,6 +199,13 @@ def run_pipeline(config: dict, args: argparse.Namespace) -> None:
         console.print("[red]No projects found. Exiting.[/red]")
         return
 
+    # Enrich with GitHub API data (optional)
+    if args.enrich or args.llm:
+        console.print("[bold cyan]Enriching projects with GitHub API data (issues, PRs, contributors)...[/bold cyan]")
+        enrich_scraper = GitHubTrendingScraper(config)
+        enrich_scraper.enrich_projects(projects, max_projects=50)
+        console.print("[green]Enrichment complete[/green]")
+
     # Step 2: Classify projects
     console.print("[bold]Step 2/5: Classifying AI projects...[/bold]")
     classifier = AIProjectClassifier(config)
@@ -237,6 +266,30 @@ def run_pipeline(config: dict, args: argparse.Namespace) -> None:
     json_path = str(output_dir / f"ai_projects_{timestamp}.json")
     export_to_json(ai_data, json_path)
     console.print(f"[green]JSON exported to {json_path}[/green]")
+
+    # LLM Analysis (optional)
+    if args.llm:
+        console.print("[bold magenta]Step 6: LLM Deep Analysis...[/bold magenta]")
+        if args.llm_provider:
+            config.setdefault("llm", {})["provider"] = args.llm_provider
+        if args.llm_model:
+            config.setdefault("llm", {})["model"] = args.llm_model
+        llm = LLMAnalyzer(config)
+        llm_insights = llm.analyze(result, ai_projects)
+        if llm_insights.executive_summary:
+            result.llm_insights = {
+                "executive_summary": llm_insights.executive_summary,
+                "trend_analysis": llm_insights.trend_analysis,
+                "tech_direction_insights": llm_insights.tech_direction_insights,
+                "competitive_landscape": llm_insights.competitive_landscape,
+                "emerging_patterns": llm_insights.emerging_patterns,
+                "investment_signals": llm_insights.investment_signals,
+                "recommendations": llm_insights.recommendations,
+                "model_used": llm_insights.model_used,
+            }
+            console.print("[green]LLM analysis complete[/green]")
+        else:
+            console.print("[yellow]LLM analysis skipped (no API key or API error)[/yellow]")
 
     # Summary
     console.print(
